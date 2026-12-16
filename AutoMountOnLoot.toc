@@ -1,0 +1,7 @@
+## Interface: 16001
+## Title: AutoMountOnLoot
+## Notes: Mounts after the loot window closes. Use /ath to toggle.
+## SavedVariables: AutoMountDB
+## Version: 1.0.0
+
+AutoMountOnLoot.lua
