@@ -48,10 +48,21 @@ local function HasBuff(name)
 end
 
 -- Common checks for whether summoning a mount right now makes sense.
+local function InCombat()
+    return (InCombatLockdown and InCombatLockdown())
+        or (UnitAffectingCombat and UnitAffectingCombat("player"))
+end
+
+-- Some values are "secret" in combat and can't be compared by addon code.
+local function IsSecret(value)
+    return issecretvalue and issecretvalue(value)
+end
+
 local function CanMount()
+    -- Combat first: other unit queries may return secret values in combat.
+    if InCombat() then return false end
     if IsMounted and IsMounted() then return false end
     if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return false end
-    if UnitAffectingCombat and UnitAffectingCombat("player") then return false end
     if UnitInVehicle and UnitInVehicle("player") then return false end
     if UnitOnTaxi and UnitOnTaxi("player") then return false end
     if IsIndoors and IsIndoors() then return false end
@@ -92,6 +103,12 @@ local function ResetIdle()
 end
 
 local function IdleOnUpdate(self, elapsed)
+    -- Can't mount in combat, and movement values are secret then.
+    if InCombat() then
+        ResetIdle()
+        return
+    end
+
     local mounted = (IsMounted and IsMounted()) and true or false
     if mounted ~= wasMounted then
         -- Restart the countdown after mounting or dismounting, so a
@@ -104,7 +121,7 @@ local function IdleOnUpdate(self, elapsed)
     end
 
     local speed = GetUnitSpeed and GetUnitSpeed("player") or 0
-    if speed > 0 or (IsFalling and IsFalling()) then
+    if IsSecret(speed) or speed > 0 or (IsFalling and IsFalling()) then
         ResetIdle()
         return
     end
