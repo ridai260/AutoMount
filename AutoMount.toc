@@ -1,7 +1,7 @@
 ## Interface: 16001
-## Title: AutoMountOnLoot
+## Title: AutoMount
 ## Notes: Mounts after the loot window closes or after standing still. Type /ath help for commands.
 ## SavedVariables: AutoMountDB
 ## Version: 1.0.0
 
-AutoMountOnLoot.lua
+AutoMount.lua

@@ -5,7 +5,7 @@ local frame = CreateFrame("Frame")
 local IDLE_MIN, IDLE_MAX = 0, 30
 local IDLE_DEFAULT = 3.0
 
-local PREFIX = "|cff33ccffAutoMountOnLoot:|r "
+local PREFIX = "|cff33ccffAutoMount:|r "
 
 local function Print(msg)
     print(PREFIX .. msg)
@@ -241,10 +241,10 @@ local function HandleIdleCommand(arg)
     PrintState()
 end
 
-SLASH_AUTOMountOnLoot1 = "/ath"
-SlashCmdList["AUTOMountOnLoot"] = function(msg)
+SLASH_AUTOMOUNT1 = "/ath"
+SlashCmdList["AUTOMOUNT"] = function(msg)
     if not AutoMountDB then
-        print("AutoMountOnLoot: not loaded yet.")
+        print("AutoMount: not loaded yet.")
         return
     end
 
