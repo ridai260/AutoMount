@@ -1,6 +1,6 @@
 # AutoMount
 
-A small World of Warcraft addon that summons your mount for you, so you can stop pressing the mount key after every kill.
+A small World of Warcraft addon that summons your mount after every node gather. Note it will summon everywhere a loot window is closed, turn it off when not actively gathering.
 
 It mounts in two situations:
 
