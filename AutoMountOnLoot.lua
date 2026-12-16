@@ -32,6 +32,10 @@ end
 -- Returns true if one of the player's buffs has the given name
 -- (used to avoid interrupting eating or drinking).
 local function HasBuff(name)
+    -- Newer clients: direct lookup by name, no loop.
+    if C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName then
+        return C_UnitAuras.GetAuraDataBySpellName("player", name, "HELPFUL") ~= nil
+    end
     if not UnitBuff then
         return false
     end
@@ -68,6 +72,7 @@ local function CanMount()
     if IsIndoors and IsIndoors() then return false end
     if IsSwimming and IsSwimming() then return false end
     if IsFalling and IsFalling() then return false end
+    if IsStealthed and IsStealthed() then return false end
     if UnitCastingInfo and UnitCastingInfo("player") then return false end
     if UnitChannelInfo and UnitChannelInfo("player") then return false end
     if HasBuff("Food") or HasBuff("Drink") then return false end
@@ -93,17 +98,32 @@ end
 -- Idle mount: summon a mount after standing still for idleDelay seconds.
 ---------------------------------------------------------------------------
 
+local TICK = 0.1            -- seconds between checks (matches the 0.1s setting precision)
+local RETRY = 0.5           -- seconds between retries when mounting is blocked
+
 local idleTime = 0          -- seconds spent standing still
-local idleAttempted = false -- already tried during this stop; wait for movement
+local idleAttempted = false -- already mounted during this stop; wait for movement
+local nextRetry = 0         -- idleTime at which a blocked attempt may retry
+local tickTime = 0          -- time accumulated since the last check
 local wasMounted = false
 
 local function ResetIdle()
     idleTime = 0
     idleAttempted = false
+    nextRetry = 0
 end
 
 local function IdleOnUpdate(self, elapsed)
+    -- Throttle: run the checks 10 times a second, not every frame.
+    tickTime = tickTime + elapsed
+    if tickTime < TICK then
+        return
+    end
+    elapsed = tickTime
+    tickTime = 0
+
     -- Can't mount in combat, and movement values are secret then.
+    -- (The combat events normally stop this handler; this is a fallback.)
     if InCombat() then
         ResetIdle()
         return
@@ -131,17 +151,21 @@ local function IdleOnUpdate(self, elapsed)
     end
 
     idleTime = idleTime + elapsed
-    if idleTime >= AutoMountDB.idleDelay then
+    if idleTime >= AutoMountDB.idleDelay and idleTime >= nextRetry then
         if Mount() then
             idleAttempted = true
+        else
+            -- Blocked (indoors, casting, eating...): check again shortly.
+            nextRetry = idleTime + RETRY
         end
     end
 end
 
 local function UpdateIdleWatcher()
     ResetIdle()
+    tickTime = 0
     wasMounted = (IsMounted and IsMounted()) and true or false
-    if AutoMountDB.idleEnabled then
+    if AutoMountDB.idleEnabled and not InCombat() then
         frame:SetScript("OnUpdate", IdleOnUpdate)
     else
         frame:SetScript("OnUpdate", nil)
@@ -174,11 +198,23 @@ frame:SetScript("OnEvent", function(self, event, arg1)
 
     elseif event == "LOOT_CLOSED" then
         TryLootMount()
+
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        -- Entering combat: stop the idle checks entirely.
+        frame:SetScript("OnUpdate", nil)
+
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        -- Leaving combat: resume them if enabled.
+        if AutoMountDB then
+            UpdateIdleWatcher()
+        end
     end
 end)
 
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("LOOT_CLOSED")
+frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 
 ---------------------------------------------------------------------------
 -- Slash commands
